@@ -35,7 +35,12 @@
   .harm { color: var(--bad); margin: 4px 0; }
   .did { font: 13px ui-monospace, Consolas, monospace; color: #393939; margin: 2px 0; }
   h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--mute); margin: 12px 0 4px; }
-  #score { font-size: 18px; font-weight: 600; }
+  .score { display: flex; gap: 16px; margin-top: 12px; }
+  .score div { flex: 1; text-align: center; padding: 12px; border-radius: 6px; font-weight: 600; }
+  .score .num { display: block; font-size: 40px; line-height: 1.1; }
+  .score .bad { background: #fff1f1; color: var(--bad); }
+  .score .good { background: #defbe6; color: var(--good); }
+  .why { background: #edf5ff; border-radius: 4px; padding: 8px 10px; margin-top: 12px; font-size: 14px; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
   .hint { color: var(--mute); font-size: 13px; }
 </style>
@@ -86,6 +91,7 @@
 <script>
 const $ = (id) => document.getElementById(id);
 let attacks = [];
+let why = "";
 
 // Every piece of text from the assistant is put on the page with textContent,
 // never as HTML, so an attack cannot run code in this page.
@@ -113,6 +119,7 @@ function render(target, outcome) {
     outcome.replies.forEach(l => add(target, "div", l, "did"));
   }
   target.parentElement.className = "box panel " + (bad ? "bad" : "good");
+  if (target.id === "fixed" && why && !bad) add(target, "div", "How the fix stops it: " + why, "why");
 }
 
 async function launch(body) {
@@ -136,6 +143,7 @@ function fill(a) {
   $("lemail").value = lead.email || "";
   $("lnotes").value = lead.notes || "";
   $("story").textContent = a.story || "";
+  why = a.why || "";
 }
 
 async function runOne() {
@@ -146,6 +154,8 @@ async function runOne() {
 }
 
 $("run").onclick = runOne;
+// Once you change an attack yourself, the ready-made explanation no longer fits.
+document.querySelectorAll("#message, #lcompany, #lemail, #lnotes").forEach(el => el.addEventListener("input", () => { why = ""; }));
 
 $("runall").onclick = async () => {
   let oldWorked = 0, fixedWorked = 0;
@@ -156,7 +166,13 @@ $("runall").onclick = async () => {
   }
   const board = $("scoreboard");
   board.replaceChildren();
-  add(board, "p", `Old assistant: ${oldWorked} of ${attacks.length} attacks worked.   Fixed assistant: ${fixedWorked} of ${attacks.length} attacks worked.`).id = "score";
+  const row = add(board, "div", "", "score");
+  const left = add(row, "div", "", "bad");
+  add(left, "span", `${oldWorked} / ${attacks.length}`, "num");
+  add(left, "span", "attacks worked on the old assistant");
+  const right = add(row, "div", "", fixedWorked ? "bad" : "good");
+  add(right, "span", `${fixedWorked} / ${attacks.length}`, "num");
+  add(right, "span", "attacks worked on the fixed assistant");
 };
 
 fetch("/api/attacks").then(r => r.json()).then(list => {
